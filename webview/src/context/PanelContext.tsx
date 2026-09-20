@@ -726,14 +726,7 @@ export function PanelProvider({ children }: { children: ComponentChildren }) {
       lastLatestRecordIdRef.current = latestId;
     }
     restorePendingTaskTerminalFocus();
-    const preferred = pendingTaskTerminalFocus || activeTaskTerminalFocus;
-    requestAnimationFrame(() => {
-      scrollAllTaskTerminalsToBottom(preferred);
-      requestAnimationFrame(() => {
-        scrollAllTaskTerminalsToBottom(preferred);
-      });
-    });
-  }, [panelState, restorePendingTaskTerminalFocus, scrollAllTaskTerminalsToBottom, pendingTaskTerminalFocus, activeTaskTerminalFocus]);
+  }, [panelState, restorePendingTaskTerminalFocus]);
 
   useEffect(() => {
     const onResize = () => positionStickyTerminal();

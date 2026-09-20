@@ -22,6 +22,7 @@ export function VirtualTerminalOutput({
 }: VirtualTerminalOutputProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
+  const programmaticScrollRef = useRef(false);
   const [viewport, setViewport] = useState({ scrollTop: 0, height: 240 });
 
   useEffect(() => {
@@ -58,7 +59,9 @@ export function VirtualTerminalOutput({
     if (!node || !stickToBottomRef.current) {
       return;
     }
+    programmaticScrollRef.current = true;
     node.scrollTop = node.scrollHeight;
+    stickToBottomRef.current = true;
     setViewport((current) => ({
       ...current,
       scrollTop: node.scrollTop,
@@ -79,7 +82,11 @@ export function VirtualTerminalOutput({
     if (!node) {
       return;
     }
-    stickToBottomRef.current = isScrolledToBottom(node);
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+    } else {
+      stickToBottomRef.current = isScrolledToBottom(node);
+    }
     setViewport({
       scrollTop: node.scrollTop,
       height: node.clientHeight,
