@@ -93,6 +93,8 @@ export interface PanelContextValue {
   setTerminalFold: (target: 'sticky' | 'panel', expanded: boolean) => void;
   clearTerminal: (recordId?: string) => void;
   cancelRun: (recordId?: string) => void;
+  removeSerialQueueItem: (queueId: string) => void;
+  moveSerialQueueItem: (queueId: string, direction: 'up' | 'down') => void;
   interruptTerminal: (recordId?: string, sourceInput?: HTMLInputElement) => void;
   submitTerminalInput: (value: string, recordId?: string, sourceInput?: HTMLInputElement) => void;
   submitMainTerminalLine: (value: string, sourceInput?: HTMLInputElement, target?: 'panel' | 'sticky') => void;
@@ -564,9 +566,9 @@ export function PanelProvider({ children }: { children: ComponentChildren }) {
     (target: 'sticky' | 'panel') => {
       const fold = panelState?.terminalFold;
       if (!fold) {
-        return true;
+        return target !== 'sticky';
       }
-      return target === 'sticky' ? fold.sticky !== false : fold.panel !== false;
+      return target === 'sticky' ? fold.sticky === true : fold.panel !== false;
     },
     [panelState?.terminalFold],
   );
@@ -913,6 +915,9 @@ export function PanelProvider({ children }: { children: ComponentChildren }) {
     setTerminalFold,
     clearTerminal,
     cancelRun: (recordId) => postMessage({ type: 'cancelRun', recordId }),
+    removeSerialQueueItem: (queueId) => postMessage({ type: 'removeSerialQueueItem', queueId }),
+    moveSerialQueueItem: (queueId, direction) =>
+      postMessage({ type: 'moveSerialQueueItem', queueId, direction }),
     interruptTerminal,
     submitTerminalInput,
     submitMainTerminalLine,

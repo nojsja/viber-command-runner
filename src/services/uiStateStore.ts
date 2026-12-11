@@ -125,7 +125,7 @@ export function defaultGroupFold(groupIds: string[] = [...DEFAULT_GROUP_ORDER]):
 }
 
 export function defaultTerminalFold(): TerminalFoldState {
-  return { sticky: true, panel: true };
+  return { sticky: false, panel: true };
 }
 
 function normalizeTerminalFold(value: Partial<TerminalFoldState> | undefined): TerminalFoldState {

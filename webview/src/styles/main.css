@@ -105,6 +105,32 @@ body.window-mode .content-grid > * {
   min-height: 0;
 }
 
+.history-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+body.window-mode .history-column {
+  height: 100%;
+  overflow: hidden;
+}
+
+body.window-mode .history-column .history-panel {
+  flex: 1 1 0;
+  height: auto;
+}
+
+body.window-mode .history-column .serial-queue {
+  flex: 0 1 auto;
+  margin-bottom: 0;
+  min-height: 0;
+  max-height: 46%;
+  overflow: auto;
+}
+
 .hero {
   display: flex;
   justify-content: space-between;
@@ -500,6 +526,49 @@ body.window-mode input[type='search'] {
   transition: background 0.15s ease;
 }
 
+.command-card {
+  position: relative;
+  padding: 8px 10px;
+}
+
+.command-running-dot,
+.command-waiting-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface-item);
+  pointer-events: none;
+}
+
+.command-running-dot {
+  background: var(--danger);
+}
+
+.command-waiting-dot {
+  background: var(--warn);
+}
+
+.command-card.is-running.is-queued .command-waiting-dot {
+  right: 20px;
+}
+
+.command-card.is-running:hover .command-running-dot,
+.command-card.is-queued:hover .command-waiting-dot {
+  box-shadow: 0 0 0 2px var(--surface-item-hover);
+}
+
+.command-card.is-running .command-title,
+.command-card.is-queued .command-title {
+  padding-right: 14px;
+}
+
+.command-card.is-running.is-queued .command-title {
+  padding-right: 28px;
+}
+
 .command-card:hover,
 .history-card:hover {
   background: var(--surface-item-hover);
@@ -578,7 +647,7 @@ body.window-mode .history-card {
 }
 
 .command-preview {
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.35;
@@ -654,6 +723,96 @@ button.hidden {
 .badge.type-custom { color: #79c0ff; background: rgba(121, 192, 255, 0.12); }
 .badge.type-adhoc { color: #8b949e; background: rgba(139, 148, 158, 0.12); }
 .badge.type-interactive { color: #d2a8ff; background: rgba(210, 168, 255, 0.12); }
+
+.serial-queue {
+  margin-bottom: 12px;
+}
+
+.serial-queue-head {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.serial-queue-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.serial-queue-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.serial-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-item);
+  background: var(--vscode-editor-background, rgba(0, 0, 0, 0.12));
+  border: 1px solid var(--border);
+}
+
+.serial-queue-item.is-running {
+  border-color: rgba(210, 153, 34, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(210, 153, 34, 0.12);
+}
+
+.serial-queue-item-main {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.serial-queue-item-status {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.serial-queue-item.is-running .serial-queue-item-status {
+  color: var(--warn);
+}
+
+.serial-queue-item-label {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.serial-queue-item-command {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--vscode-editor-font-family, Menlo, Monaco, 'Courier New', monospace);
+}
+
+.serial-queue-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.serial-queue-move {
+  min-width: 26px;
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+}
 
 .commands-panel {
   min-width: 0;
@@ -1093,13 +1252,34 @@ body.window-mode .commands-panel > .adhoc-task-terminals {
   font: inherit;
 }
 
+.command-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.command-foot .badges {
+  flex: 1 1 auto;
+  margin-top: 0;
+  align-items: center;
+}
+
 .command-actions {
   margin-top: 10px;
   display: flex;
   justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
   min-width: 0;
+}
+
+.command-foot .command-actions {
+  flex: 0 0 auto;
+  margin-top: 0;
+  margin-left: auto;
+  align-self: flex-end;
 }
 
 .command-actions .remove-btn,
@@ -1121,6 +1301,12 @@ body.window-mode .commands-panel > .adhoc-task-terminals {
   min-width: 28px;
   min-height: 28px;
   line-height: 0;
+}
+
+.command-foot .command-actions .icon-btn {
+  padding: 2px 6px;
+  min-width: 24px;
+  min-height: 24px;
 }
 
 .command-action-icon,
@@ -1180,6 +1366,30 @@ body.window-mode .command-group .command-list > .command-card {
   overflow: hidden;
 }
 
+.terminal-sticky-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.terminal-sticky-buttons > button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.terminal-sticky-buttons .terminal-clear-btn.icon-btn {
+  width: 26px;
+  min-width: 26px;
+  padding: 0;
+}
+
 .terminal-panel-actions > button,
 .terminal-sticky-actions > button {
   flex-shrink: 0;
@@ -1193,6 +1403,12 @@ body.window-mode .command-group .command-list > .command-card {
   min-width: 0;
   flex: 0 1 auto;
   max-width: 100%;
+}
+
+.terminal-sticky-actions .terminal-status {
+  flex: 1 1 auto;
+  text-align: right;
+  margin-right: 2px;
 }
 
 .terminal-head {
@@ -1685,8 +1901,22 @@ body.window-mode .terminal-surface .terminal-output {
   body.window-mode .commands-panel {
     flex: 0 0 auto;
     height: auto;
-    min-height: min(60vh, calc(100vh - 200px));
+    min-height: min(82vh, calc(100vh - 88px));
     max-height: none;
+  }
+
+  body.window-mode .commands-panel .command-groups-scroll {
+    min-height: min(72vh, calc(100vh - 168px));
+  }
+
+  body.window-mode .history-column {
+    height: auto;
+    overflow: visible;
+  }
+
+  body.window-mode .history-column .serial-queue {
+    max-height: none;
+    overflow: visible;
   }
 
   body.window-mode .history-panel {

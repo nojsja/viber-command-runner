@@ -79,26 +79,6 @@ export function StickyTerminal() {
             </span>
           </button>
           <div class="terminal-sticky-actions">
-            <button
-              id="btn-sticky-clear"
-              type="button"
-              class="ghost terminal-clear-btn icon-btn"
-              title={t('btn.clearTerminalTitle')}
-              aria-label={t('btn.clearTerminalTitle')}
-              onClick={() => clearTerminal()}
-            >
-              <ClearIcon />
-            </button>
-            {isRunning && !parallelMode ? (
-              <button
-                id="btn-sticky-stop"
-                type="button"
-                class="danger terminal-stop-btn"
-                onClick={() => cancelRun()}
-              >
-                {t('btn.abort')}
-              </button>
-            ) : null}
             <span
               id="terminal-sticky-status"
               class={stickyStatusClass}
@@ -106,14 +86,36 @@ export function StickyTerminal() {
             >
               {stickyStatusText}
             </span>
-            <button
-              id="btn-sticky-hide"
-              type="button"
-              class="ghost"
-              onClick={() => setStickyTerminalHidden(true)}
-            >
-              {t('btn.hide')}
-            </button>
+            <div class="terminal-sticky-buttons">
+              <button
+                id="btn-sticky-clear"
+                type="button"
+                class="ghost terminal-clear-btn icon-btn"
+                title={t('btn.clearTerminalTitle')}
+                aria-label={t('btn.clearTerminalTitle')}
+                onClick={() => clearTerminal()}
+              >
+                <ClearIcon />
+              </button>
+              {isRunning && !parallelMode ? (
+                <button
+                  id="btn-sticky-stop"
+                  type="button"
+                  class="danger terminal-stop-btn"
+                  onClick={() => cancelRun()}
+                >
+                  {t('btn.abort')}
+                </button>
+              ) : null}
+              <button
+                id="btn-sticky-hide"
+                type="button"
+                class="ghost"
+                onClick={() => setStickyTerminalHidden(true)}
+              >
+                {t('btn.hide')}
+              </button>
+            </div>
           </div>
         </div>
         <div class="terminal-sticky-body">

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { getUiLanguage, messageCatalog, t } from '../i18n';
-import { PanelMessage } from '../types';
+import { InteractiveShortcut, PanelMessage } from '../types';
 import { postExtensionMessage, ReleasePanelController } from './ReleasePanelController';
 
 export class ReleaseWindowPanel {
@@ -10,6 +10,10 @@ export class ReleaseWindowPanel {
 
   private readonly controller: ReleasePanelController;
   private disposables: vscode.Disposable[] = [];
+  private pendingInteractive: PendingInteractivePrompt | undefined;
+  private nativeInput: vscode.InputBox | undefined;
+  private nativeInputClosing = false;
+  private nativeInputDismissed = false;
 
   private constructor(
     private readonly panel: vscode.WebviewPanel,
@@ -33,11 +37,21 @@ export class ReleaseWindowPanel {
       postExtensionMessage(this.panel.webview, { type: 'runStarted', recordId, label, commandKey });
     };
     this.controller.onInteractivePrompt = (prompt, context, shortcuts, recordId) => {
+      this.pendingInteractive = { prompt, shortcuts, recordId };
+      this.nativeInputDismissed = false;
       postExtensionMessage(this.panel.webview, { type: 'interactivePrompt', prompt, context, shortcuts, recordId });
+      this.syncNativeInteractivePrompt();
     };
     this.controller.onInteractivePromptDismiss = () => {
+      this.pendingInteractive = undefined;
+      this.nativeInputDismissed = false;
+      this.hideNativeInteractivePrompt();
       postExtensionMessage(this.panel.webview, { type: 'interactivePromptDismiss' });
     };
+
+    this.panel.onDidChangeViewState(() => {
+      this.syncNativeInteractivePrompt();
+    }, null, this.disposables);
 
     this.panel.webview.options = {
       enableScripts: true,
@@ -178,6 +192,18 @@ export class ReleaseWindowPanel {
         void this.controller.cancelRun(message.recordId);
         break;
       }
+      case 'removeSerialQueueItem': {
+        void this.controller.removeSerialQueueItem(message.queueId).then((state) => {
+          postExtensionMessage(this.panel.webview, { type: 'state', payload: state });
+        });
+        break;
+      }
+      case 'moveSerialQueueItem': {
+        void this.controller.moveSerialQueueItem(message.queueId, message.direction).then((state) => {
+          postExtensionMessage(this.panel.webview, { type: 'state', payload: state });
+        });
+        break;
+      }
       case 'terminalInput': {
         void this.controller.submitTerminalInput(message.value, message.recordId).then((nextState) => {
           if (nextState) {
@@ -201,6 +227,8 @@ export class ReleaseWindowPanel {
 
   private dispose(): void {
     ReleaseWindowPanel.currentPanel = undefined;
+    this.pendingInteractive = undefined;
+    this.hideNativeInteractivePrompt();
     this.controller.dispose();
     while (this.disposables.length) {
       this.disposables.pop()?.dispose();
@@ -228,6 +256,77 @@ export class ReleaseWindowPanel {
     } finally {
       postExtensionMessage(this.panel.webview, { type: 'loading', active: false });
     }
+  }
+
+  private syncNativeInteractivePrompt(): void {
+    if (!this.pendingInteractive || this.panel.active) {
+      if (this.panel.active) {
+        this.nativeInputDismissed = false;
+      }
+      this.hideNativeInteractivePrompt();
+      return;
+    }
+    if (this.nativeInputDismissed) {
+      return;
+    }
+    this.showNativeInteractivePrompt();
+  }
+
+  private showNativeInteractivePrompt(): void {
+    const pending = this.pendingInteractive;
+    if (!pending) {
+      return;
+    }
+    const heading = t('input.nativeTitle');
+    const promptText = summarizeInteractivePrompt(pending.prompt);
+    const placeholder = nativeInputPlaceholder(pending.shortcuts);
+    if (this.nativeInput) {
+      this.nativeInput.title = heading;
+      this.nativeInput.prompt = promptText;
+      this.nativeInput.placeholder = placeholder;
+      this.nativeInput.show();
+      return;
+    }
+
+    const input = vscode.window.createInputBox();
+    input.ignoreFocusOut = true;
+    input.title = heading;
+    input.prompt = promptText;
+    input.placeholder = placeholder;
+    input.onDidAccept(() => {
+      const value = input.value;
+      const recordId = this.pendingInteractive?.recordId;
+      this.pendingInteractive = undefined;
+      this.nativeInputDismissed = false;
+      this.hideNativeInteractivePrompt();
+      void this.controller.submitTerminalInput(value, recordId);
+    });
+    input.onDidHide(() => {
+      if (this.nativeInputClosing) {
+        return;
+      }
+      this.nativeInputDismissed = true;
+      if (this.nativeInput === input) {
+        this.nativeInput = undefined;
+      }
+      input.dispose();
+    });
+    this.nativeInput = input;
+    input.show();
+  }
+
+  private hideNativeInteractivePrompt(): void {
+    const input = this.nativeInput;
+    if (!input) {
+      return;
+    }
+    this.nativeInput = undefined;
+    this.nativeInputClosing = true;
+    input.hide();
+    input.dispose();
+    queueMicrotask(() => {
+      this.nativeInputClosing = false;
+    });
   }
 
   private async backgroundSyncRemote(): Promise<void> {
@@ -261,6 +360,28 @@ export class ReleaseWindowPanel {
 </body>
 </html>`;
   }
+}
+
+type PendingInteractivePrompt = {
+  prompt: string;
+  shortcuts: InteractiveShortcut[];
+  recordId?: string;
+};
+
+function summarizeInteractivePrompt(prompt: string): string {
+  const trimmed = prompt.trim();
+  if (trimmed.length <= 280) {
+    return trimmed;
+  }
+  return `…${trimmed.slice(-280)}`;
+}
+
+function nativeInputPlaceholder(shortcuts: InteractiveShortcut[]): string {
+  const labels = shortcuts.map((item) => item.label).filter(Boolean);
+  if (!labels.length) {
+    return t('input.placeholder');
+  }
+  return t('input.nativePlaceholder', { shortcuts: labels.join(' · ') });
 }
 
 function getNonce(): string {

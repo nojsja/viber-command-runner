@@ -62,6 +62,17 @@ export interface TaskSessionView {
   exitCode?: number;
 }
 
+export type SerialTaskQueueStatus = 'running' | 'queued';
+
+export interface SerialTaskQueueItem {
+  queueId: string;
+  recordId?: string;
+  commandKey: string;
+  label: string;
+  command: string;
+  status: SerialTaskQueueStatus;
+}
+
 export interface ReleaseHistoryBundle {
   version: 1;
   updatedAt: string;
@@ -90,6 +101,8 @@ export type PanelMessage =
   | { type: 'openTerminal' }
   | { type: 'clearTerminal'; recordId?: string }
   | { type: 'cancelRun'; recordId?: string }
+  | { type: 'removeSerialQueueItem'; queueId: string }
+  | { type: 'moveSerialQueueItem'; queueId: string; direction: 'up' | 'down' }
   | { type: 'terminalInput'; value: string; recordId?: string }
   | { type: 'terminalInterrupt'; recordId?: string }
   | { type: 'exportConfig' }
@@ -129,6 +142,7 @@ export interface PanelState {
   runningRecordIds: string[];
   parallelMode: boolean;
   taskSessions: TaskSessionView[];
+  serialTaskQueue: SerialTaskQueueItem[];
   workspaceName: string;
   uiLanguage: 'en' | 'zh';
   terminalFold: {

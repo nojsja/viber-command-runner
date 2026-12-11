@@ -10,12 +10,10 @@ function Badge({ text, kind }: { text: string; kind: string }) {
 
 interface HistoryCardProps {
   record: ReleaseRecord;
-  isLatest?: boolean;
 }
 
-function HistoryCard({ record, isLatest }: HistoryCardProps) {
-  const { panelState, runCommand } = usePanel();
-  const disabled = !!panelState?.runningRecordId && !panelState.parallelMode;
+function HistoryCard({ record }: HistoryCardProps) {
+  const { runCommand } = usePanel();
   const tip = [record.commandLabel, record.command].filter(Boolean).join('\n');
   const versionText = t('history.version', {
     version: record.appVersion || t('meta.unknown'),
@@ -23,7 +21,7 @@ function HistoryCard({ record, isLatest }: HistoryCardProps) {
   });
 
   return (
-    <article class={`history-card${isLatest ? ' history-card-latest' : ''}`} title={tip}>
+    <article class="history-card" title={tip}>
       <div class="history-top">
         <div class="history-title" title={record.commandLabel}>
           {record.commandLabel}
@@ -51,11 +49,8 @@ function HistoryCard({ record, isLatest }: HistoryCardProps) {
           class="ghost retry-btn"
           type="button"
           title={t('btn.retryTitle')}
-          disabled={disabled}
           onClick={() => {
-            if (!panelState?.runningRecordId || panelState.parallelMode) {
-              runCommand(record.commandKey);
-            }
+            runCommand(record.commandKey);
           }}
         >
           {t('btn.retry')}
@@ -75,11 +70,9 @@ export function HistoryPanel() {
   }
 
   const records = panelState.records || [];
-  const latest = records[0];
-  const archiveRecords = records.slice(1);
   const totalShown = historyPage * HISTORY_PAGE_SIZE;
-  const shownRecords = archiveRecords.slice(0, totalShown);
-  const hasMore = totalShown < archiveRecords.length;
+  const shownRecords = records.slice(0, totalShown);
+  const hasMore = totalShown < records.length;
   const archiveOpen = historyArchiveOpen;
 
   const handleLoadMore = () => {
@@ -93,54 +86,48 @@ export function HistoryPanel() {
 
   return (
     <section class="panel history-panel">
-      <div class="panel-head">
-        <h2>{t('history.title')}</h2>
-      </div>
-      <div id="history-latest" class="history-latest">
-        {latest ? (
-          <HistoryCard record={latest} isLatest />
-        ) : (
-          <div class="empty">{t('empty.noHistory')}</div>
-        )}
-      </div>
-      {archiveRecords.length > 0 ? (
-        <div
-          id="history-archive"
-          class={`history-archive${archiveOpen ? ' history-archive-open' : ''}`}
+      <div
+        id="history-archive"
+        class={`history-archive${archiveOpen ? ' history-archive-open' : ''}`}
+      >
+        <button
+          type="button"
+          class="history-archive-toggle"
+          aria-expanded={archiveOpen ? 'true' : 'false'}
+          onClick={() => setHistoryArchiveOpen(!archiveOpen)}
         >
-          <button
-            type="button"
-            class="history-archive-toggle"
-            aria-expanded={archiveOpen ? 'true' : 'false'}
-            onClick={() => setHistoryArchiveOpen(!archiveOpen)}
-          >
-            <span>{t('history.archive')}</span>
-            <span id="history-archive-count" class="history-archive-count">
-              ({archiveRecords.length})
-            </span>
-          </button>
-          {archiveOpen ? (
-            <div id="history-archive-scroll" class="history-archive-scroll" ref={archiveScrollRef}>
-              <div id="history-archive-list" class="history-list">
-                {shownRecords.map((record) => (
-                  <HistoryCard key={record.id} record={record} />
-                ))}
-              </div>
-              <div id="history-archive-footer" class="history-archive-footer">
-                {hasMore ? (
-                  <button id="btn-history-next" type="button" class="ghost load-more" onClick={handleLoadMore}>
-                    {t('history.loadMore', { shown: shownRecords.length, total: archiveRecords.length })}
-                  </button>
-                ) : archiveRecords.length > HISTORY_PAGE_SIZE ? (
-                  <div class="history-end">
-                    {t('history.allLoaded', { count: archiveRecords.length })}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+          <span>{t('history.title')}</span>
+          <span id="history-archive-count" class="history-archive-count">
+            ({records.length})
+          </span>
+        </button>
+        {archiveOpen ? (
+          <div id="history-archive-scroll" class="history-archive-scroll" ref={archiveScrollRef}>
+            {records.length === 0 ? (
+              <div class="empty">{t('empty.noHistory')}</div>
+            ) : (
+              <>
+                <div id="history-archive-list" class="history-list">
+                  {shownRecords.map((record) => (
+                    <HistoryCard key={record.id} record={record} />
+                  ))}
+                </div>
+                <div id="history-archive-footer" class="history-archive-footer">
+                  {hasMore ? (
+                    <button id="btn-history-next" type="button" class="ghost load-more" onClick={handleLoadMore}>
+                      {t('history.loadMore', { shown: shownRecords.length, total: records.length })}
+                    </button>
+                  ) : records.length > HISTORY_PAGE_SIZE ? (
+                    <div class="history-end">
+                      {t('history.allLoaded', { count: records.length })}
+                    </div>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

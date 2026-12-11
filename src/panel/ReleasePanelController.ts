@@ -25,7 +25,16 @@ import {
   openExternalTerminalForFolder,
   resolveOperator,
 } from '../services/releaseRunner';
-import { ExtensionMessage, InteractiveShortcut, PanelState, ReleaseCommandDefinition, ReleaseRecord, ReleaseStatus, TaskSessionView } from '../types';
+import {
+  ExtensionMessage,
+  InteractiveShortcut,
+  PanelState,
+  ReleaseCommandDefinition,
+  ReleaseRecord,
+  ReleaseStatus,
+  SerialTaskQueueItem,
+  TaskSessionView,
+} from '../types';
 import { InteractivePromptDetector } from '../services/interactivePromptDetector';
 import { getUiLanguage, t } from '../i18n';
 import {
@@ -53,6 +62,11 @@ interface ParallelTaskContext {
   promptDetector: InteractivePromptDetector;
 }
 
+interface SerialQueueEntry {
+  queueId: string;
+  definition: ReleaseCommandDefinition;
+}
+
 export class ReleasePanelController {
   private folder: vscode.WorkspaceFolder | undefined;
   private store: ReleaseHistoryStore | undefined;
@@ -69,6 +83,8 @@ export class ReleasePanelController {
   private interactiveRecordId: string | undefined;
   private remoteSyncedAt: string | undefined;
   private promptDetector = new InteractivePromptDetector();
+  private serialQueue: SerialQueueEntry[] = [];
+  private serialRunChain: Promise<void> = Promise.resolve();
 
   constructor(private readonly secrets: vscode.SecretStorage) {}
 
@@ -79,6 +95,7 @@ export class ReleasePanelController {
     }
     this.parallelTasks.clear();
     this.taskSessions = [];
+    this.serialQueue = [];
     this.panelShell?.dispose();
   }
 
@@ -210,6 +227,41 @@ export class ReleasePanelController {
     this.runningRecordId = undefined;
 
     this.notify('warn', t('toast.runCancelled'));
+    const state = await this.buildState();
+    await this.onStateChanged?.(state);
+    this.scheduleSerialQueueDrain();
+    return state;
+  }
+
+  async removeSerialQueueItem(queueId: string): Promise<PanelState> {
+    if (this.parallelMode) {
+      return this.buildState();
+    }
+    const before = this.serialQueue.length;
+    this.serialQueue = this.serialQueue.filter((item) => item.queueId !== queueId);
+    if (this.serialQueue.length === before) {
+      return this.buildState();
+    }
+    const state = await this.buildState();
+    await this.onStateChanged?.(state);
+    return state;
+  }
+
+  async moveSerialQueueItem(queueId: string, direction: 'up' | 'down'): Promise<PanelState> {
+    if (this.parallelMode) {
+      return this.buildState();
+    }
+    const index = this.serialQueue.findIndex((item) => item.queueId === queueId);
+    if (index < 0) {
+      return this.buildState();
+    }
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= this.serialQueue.length) {
+      return this.buildState();
+    }
+    const next = [...this.serialQueue];
+    [next[index], next[target]] = [next[target], next[index]];
+    this.serialQueue = next;
     const state = await this.buildState();
     await this.onStateChanged?.(state);
     return state;
@@ -431,7 +483,7 @@ export class ReleasePanelController {
     if (enabled === this.parallelMode) {
       return this.buildState();
     }
-    if (enabled && (this.runningRecordId || this.panelShell?.isRunning())) {
+    if (enabled && this.hasActiveSerialWorkload()) {
       this.notify('warn', t('toast.runInProgress'));
       return this.buildState();
     }
@@ -478,7 +530,7 @@ export class ReleasePanelController {
       return this.buildEmptyState();
     }
 
-    if (this.runningRecordId || this.panelShell?.isRunning() || this.parallelTasks.size > 0) {
+    if (this.hasActiveSerialWorkload() || this.parallelTasks.size > 0) {
       this.notify('warn', t('toast.runInProgress'));
       return this.buildState();
     }
@@ -512,7 +564,7 @@ export class ReleasePanelController {
       return this.buildEmptyState();
     }
 
-    if (this.runningRecordId || this.panelShell?.isRunning() || this.parallelTasks.size > 0) {
+    if (this.hasActiveSerialWorkload() || this.parallelTasks.size > 0) {
       this.notify('warn', t('toast.runInProgress'));
       return this.buildState();
     }
@@ -565,12 +617,69 @@ export class ReleasePanelController {
       void this.startParallelTask(definition);
       return this.buildState();
     }
-    if (this.runningRecordId) {
-      this.notify('warn', t('toast.runInProgress'));
-      return this.buildState();
+
+    const queuedBehindActive = this.isSerialRunnerBusy();
+    this.enqueueSerialDefinition(definition, queuedBehindActive);
+    const state = await this.buildState();
+    await this.onStateChanged?.(state);
+    this.scheduleSerialQueueDrain();
+    return state;
+  }
+
+  private isSerialRunnerBusy(): boolean {
+    return !!this.runningRecordId || !!this.panelShell?.isRunning();
+  }
+
+  private hasActiveSerialWorkload(): boolean {
+    return this.isSerialRunnerBusy() || this.serialQueue.length > 0;
+  }
+
+  private enqueueSerialDefinition(definition: ReleaseCommandDefinition, notify: boolean): void {
+    this.serialQueue.push({
+      queueId: `q-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      definition,
+    });
+    if (notify) {
+      this.notify('info', t('toast.commandQueued', { label: definition.label }));
     }
-    if (this.panelShell.isRunning()) {
-      this.panelShell.cancel();
+  }
+
+  private scheduleSerialQueueDrain(): void {
+    this.serialRunChain = this.serialRunChain
+      .then(() => this.drainSerialQueue())
+      .catch(() => undefined);
+  }
+
+  private async drainSerialQueue(): Promise<void> {
+    if (this.parallelMode) {
+      return;
+    }
+    while (!this.isSerialRunnerBusy() && this.serialQueue.length > 0) {
+      const next = this.serialQueue.shift();
+      if (!next) {
+        break;
+      }
+      await this.startSerialDefinition(next.definition);
+    }
+    await this.onStateChanged?.(await this.buildState());
+  }
+
+  private async startSerialDefinition(definition: ReleaseCommandDefinition): Promise<void> {
+    const folder = this.ensureWorkspaceServices();
+    if (!folder || !this.store || !this.panelShell || !this.remoteSync) {
+      return;
+    }
+    if (this.isSerialRunnerBusy()) {
+      this.serialQueue.unshift({
+        queueId: `q-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        definition,
+      });
+      return;
+    }
+
+    await this.ensurePanelShell();
+    if (!this.panelShell) {
+      return;
     }
 
     const operator = await resolveOperator(folder, this.secrets);
@@ -631,11 +740,8 @@ export class ReleasePanelController {
         exitCode: 1,
       });
       this.notify('error', message);
+      await this.onStateChanged?.(await this.buildState());
     }
-
-    const state = await this.buildState();
-    await this.onStateChanged?.(state);
-    return state;
   }
 
   openTerminal(): void {
@@ -1025,6 +1131,7 @@ export class ReleasePanelController {
       }
       this.parallelTasks.clear();
       this.taskSessions = [];
+      this.serialQueue = [];
       this.panelShell?.dispose();
       this.folder = folder;
       this.store = new ReleaseHistoryStore(folder);
@@ -1088,10 +1195,41 @@ export class ReleasePanelController {
       runningRecordIds: [...this.parallelTasks.keys()],
       parallelMode: this.parallelMode,
       taskSessions: [...this.taskSessions],
+      serialTaskQueue: this.buildSerialTaskQueue(bundle.records),
       workspaceName: folder.name,
       uiLanguage: getUiLanguage(),
       terminalFold,
     };
+  }
+
+  private buildSerialTaskQueue(records: ReleaseRecord[]): SerialTaskQueueItem[] {
+    if (this.parallelMode) {
+      return [];
+    }
+    const items: SerialTaskQueueItem[] = [];
+    if (this.runningRecordId) {
+      const active = records.find((item) => item.id === this.runningRecordId);
+      if (active) {
+        items.push({
+          queueId: active.id,
+          recordId: active.id,
+          commandKey: active.commandKey,
+          label: active.commandLabel,
+          command: active.command,
+          status: 'running',
+        });
+      }
+    }
+    for (const entry of this.serialQueue) {
+      items.push({
+        queueId: entry.queueId,
+        commandKey: entry.definition.key,
+        label: entry.definition.label,
+        command: entry.definition.command,
+        status: 'queued',
+      });
+    }
+    return items;
   }
 
   private buildEmptyState(): PanelState {
@@ -1109,6 +1247,7 @@ export class ReleasePanelController {
       runningRecordIds: [...this.parallelTasks.keys()],
       parallelMode: this.parallelMode,
       taskSessions: [...this.taskSessions],
+      serialTaskQueue: this.buildSerialTaskQueue([]),
       workspaceName: t('empty.noWorkspace'),
       uiLanguage: getUiLanguage(),
       terminalFold: defaultTerminalFold(),

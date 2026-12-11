@@ -1,12 +1,21 @@
 export function ClearIcon() {
   return (
-    <svg class="terminal-clear-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        fill="currentColor"
-        fill-rule="evenodd"
-        clip-rule="evenodd"
-        d="M2 4.5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1H2.5a.5.5 0 0 1-.5-.5zm0 4a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1H2.5a.5.5 0 0 1-.5-.5zm0 4a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1H2.5a.5.5 0 0 1-.5-.5z"
-      />
+    <svg
+      class="terminal-clear-icon"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M2.25 4h8.5" />
+      <path d="M2.25 8h8.5" />
+      <path d="M2.25 12h4.75" />
+      <path d="M9.7 10.15 13.75 14.2" />
+      <path d="M13.75 10.15 9.7 14.2" />
     </svg>
   );
 }

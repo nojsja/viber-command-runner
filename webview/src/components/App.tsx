@@ -4,6 +4,7 @@ import { CommandsPanel } from './CommandsPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ReleaseTerminal } from './ReleaseTerminal';
 import { StickyTerminal } from './StickyTerminal';
+import { SerialTaskQueue } from './SerialTaskQueue';
 import { InteractivePromptOverlay } from './InteractivePromptOverlay';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import { AppToast } from './AppToast';
@@ -17,7 +18,10 @@ export function App() {
       <StickyTerminal />
       <div class="content-grid">
         <CommandsPanel />
-        <HistoryPanel />
+        <div class="history-column">
+          <SerialTaskQueue />
+          <HistoryPanel />
+        </div>
       </div>
       <ReleaseTerminal />
       <InteractivePromptOverlay />

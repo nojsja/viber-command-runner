@@ -31,9 +31,21 @@ export function CommandCard({ command }: CommandCardProps) {
     return null;
   }
 
-  const disabled = !!panelState.runningRecordId && !panelState.parallelMode;
   const tip = [command.label, command.command].filter(Boolean).join('\n');
   const sessions = panelState.parallelMode ? getTaskSessionsForCommand(command.key) : [];
+  const running = panelState.parallelMode
+    ? panelState.taskSessions.some(
+        (session) => session.commandKey === command.key && session.status === 'running',
+      )
+    : panelState.serialTaskQueue.some(
+        (item) => item.commandKey === command.key && item.status === 'running',
+      ) ||
+      panelState.records.some(
+        (record) => record.id === panelState.runningRecordId && record.commandKey === command.key,
+      );
+  const queued =
+    !panelState.parallelMode &&
+    panelState.serialTaskQueue.some((item) => item.commandKey === command.key && item.status === 'queued');
 
   const handleRemove = async () => {
     if (command.customId) {
@@ -60,7 +72,13 @@ export function CommandCard({ command }: CommandCardProps) {
   };
 
   return (
-    <article class="command-card" title={tip}>
+    <article class={`command-card${running ? ' is-running' : ''}${queued ? ' is-queued' : ''}`} title={tip}>
+      {running ? (
+        <span class="command-running-dot" title={t('serialQueue.running')} aria-label={t('serialQueue.running')} />
+      ) : null}
+      {queued ? (
+        <span class="command-waiting-dot" title={t('serialQueue.waiting')} aria-label={t('serialQueue.waiting')} />
+      ) : null}
       <div class="command-top">
         <div class="command-title" title={command.label}>
           {command.label}
@@ -69,6 +87,7 @@ export function CommandCard({ command }: CommandCardProps) {
       <div class="command-preview" title={command.command}>
         {command.command}
       </div>
+      <div class="command-foot">
       <div class="badges">
         <Badge text={command.platform} kind="platform" />
         <Badge text={command.releaseType} kind="type" />
@@ -85,7 +104,6 @@ export function CommandCard({ command }: CommandCardProps) {
               class="ghost edit-btn icon-btn"
               title={t('btn.editTitle')}
               aria-label={t('btn.editTitle')}
-              disabled={disabled}
               onClick={() => startEditCustomCommand(command.customId!)}
             >
               <EditIcon />
@@ -95,7 +113,6 @@ export function CommandCard({ command }: CommandCardProps) {
               class="ghost remove-btn icon-btn"
               title={t('btn.removeTitle')}
               aria-label={t('btn.removeTitle')}
-              disabled={disabled}
               onClick={() => void handleRemove()}
             >
               <TrashIcon />
@@ -108,7 +125,6 @@ export function CommandCard({ command }: CommandCardProps) {
               class="ghost edit-btn icon-btn"
               title={t('btn.editPresetTitle')}
               aria-label={t('btn.editPresetTitle')}
-              disabled={disabled}
               onClick={() => startEditPresetCommand(command.presetKey!)}
             >
               <EditIcon />
@@ -118,7 +134,6 @@ export function CommandCard({ command }: CommandCardProps) {
               class="ghost remove-btn icon-btn"
               title={t('btn.removePresetTitle')}
               aria-label={t('btn.removePresetTitle')}
-              disabled={disabled}
               onClick={() => void handleRemove()}
             >
               <TrashIcon />
@@ -139,11 +154,11 @@ export function CommandCard({ command }: CommandCardProps) {
           class="run-btn icon-btn"
           title={t('btn.runTitle')}
           aria-label={t('btn.runTitle')}
-          disabled={disabled}
           onClick={() => runCommand(command.key)}
         >
           <PlayIcon />
         </button>
+      </div>
       </div>
       {sessions.length > 0 ? (
         <div class="command-task-terminals">
